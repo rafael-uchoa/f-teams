@@ -4,8 +4,11 @@ Set fso = CreateObject("Scripting.FileSystemObject")
 
 ACTIVE_START_HOUR = 6
 ACTIVE_END_HOUR = 19
+CLOSE_RANDOM_RANGE_MINUTES = 15
 KEY_INTERVAL_MINUTES = 5
 CHECK_INTERVAL_SECONDS = 60
+
+Randomize
 
 scriptPath = WScript.ScriptFullName
 lockPath = fso.BuildPath(wsc.ExpandEnvironmentStrings("%TEMP%"), "f-teams.vbs.lock")
@@ -29,6 +32,13 @@ If Not IsActiveHours() Then
   WScript.Quit
 End If
 
+closeAt = GetRandomCloseAt()
+
+If Now >= closeAt Then
+  CloseTeams wmi
+  WScript.Quit
+End If
+
 Set lockFile = fso.CreateTextFile(lockPath, True)
 lockFile.WriteLine currentPid
 lockFile.Close
@@ -42,7 +52,7 @@ nextKeyAt = DateAdd("n", KEY_INTERVAL_MINUTES, Now)
 Do
   WScript.Sleep(CHECK_INTERVAL_SECONDS*1000)
 
-  If Not IsActiveHours() Then
+  If Now >= closeAt Then
     CloseTeams wmi
     fso.DeleteFile lockPath, True
     WScript.Quit
@@ -122,6 +132,12 @@ End Function
 Function IsActiveHours()
   currentHour = Hour(Now)
   IsActiveHours = currentHour >= ACTIVE_START_HOUR And currentHour < ACTIVE_END_HOUR
+End Function
+
+Function GetRandomCloseAt()
+  randomRange = (CLOSE_RANDOM_RANGE_MINUTES * 2) + 1
+  randomOffset = Int(randomRange * Rnd) - CLOSE_RANDOM_RANGE_MINUTES
+  GetRandomCloseAt = DateAdd("n", (ACTIVE_END_HOUR * 60) + randomOffset, Date)
 End Function
 
 Sub StartTeams(wsc)
