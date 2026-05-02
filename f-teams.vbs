@@ -135,9 +135,16 @@ Function IsActiveHours()
 End Function
 
 Function GetRandomCloseAt()
-  randomRange = (CLOSE_RANDOM_RANGE_MINUTES * 2) + 1
-  randomOffset = Int(randomRange * Rnd) - CLOSE_RANDOM_RANGE_MINUTES
-  GetRandomCloseAt = DateAdd("n", (ACTIVE_END_HOUR * 60) + randomOffset, Date)
+  windowStartAt = DateAdd("n", (ACTIVE_END_HOUR * 60) - CLOSE_RANDOM_RANGE_MINUTES, Date)
+  windowEndAt = DateAdd("n", (ACTIVE_END_HOUR * 60) + CLOSE_RANDOM_RANGE_MINUTES, Date)
+  earliestCloseAt = windowStartAt
+
+  If Now > earliestCloseAt Then
+    earliestCloseAt = DateAdd("s", 1, Now)
+  End If
+
+  randomSeconds = Int((DateDiff("s", earliestCloseAt, windowEndAt) + 1) * Rnd)
+  GetRandomCloseAt = DateAdd("s", randomSeconds, earliestCloseAt)
 End Function
 
 Sub StartTeams(wsc)
