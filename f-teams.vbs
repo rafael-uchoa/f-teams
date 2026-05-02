@@ -2,6 +2,11 @@ Set wsc = CreateObject("Wscript.Shell")
 Set wmi = GetObject("winmgmts:\\.\root\cimv2")
 Set fso = CreateObject("Scripting.FileSystemObject")
 
+ACTIVE_START_HOUR = 6
+ACTIVE_END_HOUR = 19
+KEY_INTERVAL_MINUTES = 5
+CHECK_INTERVAL_SECONDS = 60
+
 scriptPath = WScript.ScriptFullName
 lockPath = fso.BuildPath(wsc.ExpandEnvironmentStrings("%TEMP%"), "f-teams.vbs.lock")
 currentPid = GetCurrentScriptPid(wmi, scriptPath)
@@ -19,6 +24,11 @@ If StopOtherScriptCopies(wmi, scriptPath, currentPid) Then
   WScript.Quit
 End If
 
+If Not IsActiveHours() Then
+  CloseTeams wmi
+  WScript.Quit
+End If
+
 Set lockFile = fso.CreateTextFile(lockPath, True)
 lockFile.WriteLine currentPid
 lockFile.Close
@@ -27,9 +37,21 @@ If Not IsTeamsRunning(wmi) Then
   StartTeams wsc
 End If
 
+nextKeyAt = DateAdd("n", KEY_INTERVAL_MINUTES, Now)
+
 Do
-  WScript.Sleep(5*60*1000)
-  wsc.SendKeys("{F13}")
+  WScript.Sleep(CHECK_INTERVAL_SECONDS*1000)
+
+  If Not IsActiveHours() Then
+    CloseTeams wmi
+    fso.DeleteFile lockPath, True
+    WScript.Quit
+  End If
+
+  If Now >= nextKeyAt Then
+    wsc.SendKeys("{F13}")
+    nextKeyAt = DateAdd("n", KEY_INTERVAL_MINUTES, Now)
+  End If
 Loop
 
 Function GetCurrentScriptPid(wmi, scriptPath)
@@ -95,6 +117,11 @@ End Function
 Function IsTeamsRunning(wmi)
   Set teamsProcesses = wmi.ExecQuery("Select * From Win32_Process Where Name = 'ms-teams.exe' Or Name = 'Teams.exe'")
   IsTeamsRunning = teamsProcesses.Count > 0
+End Function
+
+Function IsActiveHours()
+  currentHour = Hour(Now)
+  IsActiveHours = currentHour >= ACTIVE_START_HOUR And currentHour < ACTIVE_END_HOUR
 End Function
 
 Sub StartTeams(wsc)
